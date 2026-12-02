@@ -241,124 +241,82 @@ document.querySelectorAll(".copy-btn").forEach((btn) => {
   });
 });
 
-// Interactive Gentle Repulsion Dot Field (Hero Section)
-const dotCanvas = document.getElementById("heroDotCanvas");
+// Interactive Floating Frosted Glass Pebbles (Hero Section)
+const glassField = document.getElementById("heroGlassField");
 
-if (dotCanvas) {
-  const ctx = dotCanvas.getContext("2d");
-  const DOT_COUNT = 220;
-  const INFLUENCE_RADIUS = 110;
-  const MAX_PUSH = 26;
+if (glassField) {
+  const pebbles = Array.from(glassField.querySelectorAll(".glass-pebble")).map(
+    (el, idx) => ({
+      el,
+      depth: Number(el.dataset.depth || 1),
+      phase: idx * 1.6,
+      speed: 0.0012 + idx * 0.00025,
+      x: 0,
+      y: 0
+    })
+  );
 
-  let width = 0;
-  let height = 0;
-  let dots = [];
   const pointer = { x: -9999, y: -9999, active: false };
 
-  function seededRandom(seed) {
-    const x = Math.sin(seed++) * 10000;
-    return x - Math.floor(x);
-  }
-
-  function buildDotGrid() {
-    const dpr = window.devicePixelRatio || 1;
-    const rect = dotCanvas.getBoundingClientRect();
-    width = rect.width;
-    height = rect.height;
-
-    dotCanvas.width = width * dpr;
-    dotCanvas.height = height * dpr;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-    dots = [];
-    let seed = 42;
-
-    for (let i = 0; i < DOT_COUNT; i++) {
-      const rx = Math.pow(seededRandom(seed++), 0.78);
-      const baseX = 16 + rx * (width - 24);
-      const baseY = 16 + seededRandom(seed++) * (height - 32);
-      const isTerracotta = seededRandom(seed++) > 0.65;
-      const radius = 1.4 + seededRandom(seed++) * 1.6;
-      const edgeFade = Math.min(1, Math.max(0, (baseX - 12) / (width * 0.22)));
-
-      dots.push({
-        baseX,
-        baseY,
-        x: baseX,
-        y: baseY,
-        radius,
-        isTerracotta,
-        edgeFade,
-        offsetPhase: seededRandom(seed++) * Math.PI * 2,
-        speed: 0.001 + seededRandom(seed++) * 0.0014
-      });
-    }
-  }
-
-  function animateDots() {
-    ctx.clearRect(0, 0, width, height);
+  function animateGlass() {
     const now = Date.now();
+    const fieldRect = glassField.getBoundingClientRect();
 
-    for (const dot of dots) {
-      // Subtle ambient breathing drift
-      const ambientX = Math.sin(now * dot.speed + dot.offsetPhase) * 2;
-      const ambientY = Math.cos(now * dot.speed + dot.offsetPhase) * 2;
+    for (const item of pebbles) {
+      // Gentle ambient floating motion
+      const floatX = Math.sin(now * item.speed + item.phase) * 7 * item.depth;
+      const floatY = Math.cos(now * item.speed * 0.9 + item.phase) * 8 * item.depth;
 
-      const restX = dot.baseX + ambientX;
-      const restY = dot.baseY + ambientY;
+      let pushX = 0;
+      let pushY = 0;
 
-      const dx = restX - pointer.x;
-      const dy = restY - pointer.y;
-      const dist = Math.hypot(dx, dy);
+      if (pointer.active) {
+        const rect = item.el.getBoundingClientRect();
+        const centerX = rect.left - fieldRect.left + rect.width / 2 - item.x;
+        const centerY = rect.top - fieldRect.top + rect.height / 2 - item.y;
 
-      let targetX = restX;
-      let targetY = restY;
-      let proximity = 0;
+        const dx = centerX - pointer.x;
+        const dy = centerY - pointer.y;
+        const dist = Math.hypot(dx, dy);
+        const radius = 190;
 
-      if (pointer.active && dist < INFLUENCE_RADIUS && dist > 0.001) {
-        proximity = 1 - dist / INFLUENCE_RADIUS;
-        // Smooth cubic ease so it parts softly without a harsh ring or fisheye bulge
-        const ease = proximity * proximity * (3 - 2 * proximity);
-        const angle = Math.atan2(dy, dx);
-
-        targetX = restX + Math.cos(angle) * MAX_PUSH * ease;
-        targetY = restY + Math.sin(angle) * MAX_PUSH * ease;
+        if (dist < radius && dist > 0.001) {
+          const proximity = 1 - dist / radius;
+          const ease = proximity * proximity * (3 - 2 * proximity);
+          const angle = Math.atan2(dy, dx);
+          pushX = Math.cos(angle) * 28 * ease * item.depth;
+          pushY = Math.sin(angle) * 28 * ease * item.depth;
+        }
       }
 
-      // Slow, silky glide toward pushed position and back to original spot
-      dot.x += (targetX - dot.x) * 0.075;
-      dot.y += (targetY - dot.y) * 0.075;
+      const targetX = floatX + pushX;
+      const targetY = floatY + pushY;
 
-      const baseAlpha = dot.isTerracotta ? 0.28 : 0.34;
-      const alpha = (baseAlpha + proximity * 0.45) * dot.edgeFade;
+      item.x += (targetX - item.x) * 0.08;
+      item.y += (targetY - item.y) * 0.08;
 
-      ctx.beginPath();
-      ctx.arc(dot.x, dot.y, dot.radius, 0, Math.PI * 2);
-      ctx.fillStyle = dot.isTerracotta
-        ? `rgba(194, 73, 29, ${alpha})`
-        : `rgba(122, 152, 128, ${alpha})`;
-      ctx.fill();
+      item.el.style.transform = `translate3d(${item.x.toFixed(2)}px, ${item.y.toFixed(2)}px, 0)`;
     }
 
-    requestAnimationFrame(animateDots);
+    requestAnimationFrame(animateGlass);
   }
 
-  dotCanvas.addEventListener("mousemove", (e) => {
-    const rect = dotCanvas.getBoundingClientRect();
+  glassField.addEventListener("mousemove", (e) => {
+    const rect = glassField.getBoundingClientRect();
     pointer.x = e.clientX - rect.left;
     pointer.y = e.clientY - rect.top;
     pointer.active = true;
   });
 
-  dotCanvas.addEventListener("mouseleave", () => {
+  glassField.addEventListener("mouseleave", () => {
     pointer.active = false;
   });
 
-  dotCanvas.addEventListener(
+  glassField.addEventListener(
     "touchmove",
     (e) => {
       if (!e.touches.length) return;
-      const rect = dotCanvas.getBoundingClientRect();
+      const rect = glassField.getBoundingClientRect();
       pointer.x = e.touches[0].clientX - rect.left;
       pointer.y = e.touches[0].clientY - rect.top;
       pointer.active = true;
@@ -366,13 +324,11 @@ if (dotCanvas) {
     { passive: true }
   );
 
-  dotCanvas.addEventListener("touchend", () => {
+  glassField.addEventListener("touchend", () => {
     pointer.active = false;
   });
 
-  window.addEventListener("resize", buildDotGrid);
-  buildDotGrid();
-  animateDots();
+  animateGlass();
 }
 
 // Smooth scroll to the very top (0px) for HOME, brand mark, and Back to top
