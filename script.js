@@ -247,7 +247,7 @@ const dotCanvas = document.getElementById("heroDotCanvas");
 if (dotCanvas) {
   const ctx = dotCanvas.getContext("2d");
   const DOT_COUNT = 340;
-  const BRUSH_RADIUS = 58;
+  const BRUSH_RADIUS = 38;
 
   let width = 0;
   let height = 0;
@@ -307,13 +307,14 @@ if (dotCanvas) {
           const nx = dx / dist;
           const ny = dy / dist;
 
-          // Push out of the cursor's path + carry slightly with cursor movement
-          dot.vx += (nx * 2.4 + pointer.vx * 0.14) * falloff;
-          dot.vy += (ny * 2.4 + pointer.vy * 0.14) * falloff;
+          // Heavier resistance: requires closer, more deliberate movement to shift grains
+          const resistance = falloff * falloff;
+          dot.vx += (nx * 0.85 + pointer.vx * 0.06) * resistance;
+          dot.vy += (ny * 0.85 + pointer.vy * 0.06) * resistance;
         }
       }
 
-      // 2. Soft grain-to-grain collision so pushed dots pile up instead of stacking on one pixel
+      // 2. Tighter grain-to-grain collision so packed piles resist pushing even more
       for (let j = i + 1; j < dots.length; j++) {
         const other = dots[j];
         const dx = other.x - dot.x;
@@ -323,7 +324,7 @@ if (dotCanvas) {
 
         if (distSq < minDist * minDist && distSq > 0.0001) {
           const dist = Math.sqrt(distSq);
-          const overlap = (minDist - dist) * 0.18;
+          const overlap = (minDist - dist) * 0.26;
           const nx = dx / dist;
           const ny = dy / dist;
 
@@ -334,11 +335,11 @@ if (dotCanvas) {
         }
       }
 
-      // 3. Heavy friction so grains settle and stay where pushed
+      // 3. Very high surface friction so grains stop almost immediately
       dot.x += dot.vx;
       dot.y += dot.vy;
-      dot.vx *= 0.78;
-      dot.vy *= 0.78;
+      dot.vx *= 0.52;
+      dot.vy *= 0.52;
 
       // Keep grains inside the right-side zone
       const minX = 12;
