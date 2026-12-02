@@ -246,9 +246,9 @@ const dotCanvas = document.getElementById("heroDotCanvas");
 
 if (dotCanvas) {
   const ctx = dotCanvas.getContext("2d");
-  const DOT_COUNT = 65;
-  const INFLUENCE_RADIUS = 130;
-  const MAX_PUSH = 32;
+  const DOT_COUNT = 220;
+  const INFLUENCE_RADIUS = 110;
+  const MAX_PUSH = 26;
 
   let width = 0;
   let height = 0;
@@ -274,14 +274,12 @@ if (dotCanvas) {
     let seed = 42;
 
     for (let i = 0; i < DOT_COUNT; i++) {
-      // Cluster more naturally around the middle-right instead of scattered to the extreme edges
-      const rx = (seededRandom(seed++) + seededRandom(seed++)) / 2;
-      const ry = (seededRandom(seed++) + seededRandom(seed++)) / 2;
-      const baseX = width * 0.14 + rx * (width * 0.76);
-      const baseY = height * 0.12 + ry * (height * 0.76);
-      const isTerracotta = seededRandom(seed++) > 0.62;
-      const radius = 3.0 + seededRandom(seed++) * 3.5;
-      const edgeFade = Math.min(1, Math.max(0, (baseX - width * 0.1) / (width * 0.18)));
+      const rx = Math.pow(seededRandom(seed++), 0.78);
+      const baseX = 16 + rx * (width - 24);
+      const baseY = 16 + seededRandom(seed++) * (height - 32);
+      const isTerracotta = seededRandom(seed++) > 0.65;
+      const radius = 1.4 + seededRandom(seed++) * 1.6;
+      const edgeFade = Math.min(1, Math.max(0, (baseX - 12) / (width * 0.22)));
 
       dots.push({
         baseX,
@@ -331,8 +329,8 @@ if (dotCanvas) {
       dot.x += (targetX - dot.x) * 0.075;
       dot.y += (targetY - dot.y) * 0.075;
 
-      const baseAlpha = dot.isTerracotta ? 0.42 : 0.48;
-      const alpha = Math.min(0.95, (baseAlpha + proximity * 0.45) * dot.edgeFade);
+      const baseAlpha = dot.isTerracotta ? 0.28 : 0.34;
+      const alpha = (baseAlpha + proximity * 0.45) * dot.edgeFade;
 
       ctx.beginPath();
       ctx.arc(dot.x, dot.y, dot.radius, 0, Math.PI * 2);
