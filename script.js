@@ -241,19 +241,18 @@ document.querySelectorAll(".copy-btn").forEach((btn) => {
   });
 });
 
-// Interactive Scattered Cursor-Reactive Dot Field (Hero Section)
+// Interactive Sand-Like Scattered Dot Field (Hero Section)
 const dotCanvas = document.getElementById("heroDotCanvas");
 
 if (dotCanvas) {
   const ctx = dotCanvas.getContext("2d");
-  const DOT_COUNT = 260;
-  const INFLUENCE_RADIUS = 145;
-  const MAX_PULL = 18;
+  const DOT_COUNT = 340;
+  const BRUSH_RADIUS = 58;
 
   let width = 0;
   let height = 0;
   let dots = [];
-  const pointer = { x: -9999, y: -9999, active: false };
+  const pointer = { x: -9999, y: -9999, prevX: -9999, prevY: -9999, vx: 0, vy: 0, active: false };
 
   function seededRandom(seed) {
     const x = Math.sin(seed++) * 10000;
@@ -274,89 +273,124 @@ if (dotCanvas) {
     let seed = 42;
 
     for (let i = 0; i < DOT_COUNT; i++) {
-      // Bias slightly rightward so dots thin out naturally near the left text
       const rx = Math.pow(seededRandom(seed++), 0.78);
-      const baseX = 16 + rx * (width - 24);
-      const baseY = 16 + seededRandom(seed++) * (height - 32);
+      const x = 16 + rx * (width - 24);
+      const y = 16 + seededRandom(seed++) * (height - 32);
       const isTerracotta = seededRandom(seed++) > 0.65;
-      const baseRadius = 1.3 + seededRandom(seed++) * 2.3;
-
-      // Softly fade opacity near the left boundary so there is no hard vertical cutoff
-      const edgeFade = Math.min(1, baseX / (width * 0.22));
+      const radius = 1.4 + seededRandom(seed++) * 1.4; // Consistent grain sizes (no fisheye)
 
       dots.push({
-        baseX,
-        baseY,
-        x: baseX,
-        y: baseY,
-        radius: baseRadius,
-        baseRadius,
-        isTerracotta,
-        edgeFade,
-        offsetPhase: seededRandom(seed++) * Math.PI * 2,
-        speed: 0.0012 + seededRandom(seed++) * 0.0015
+        x,
+        y,
+        vx: 0,
+        vy: 0,
+        radius,
+        isTerracotta
       });
     }
   }
 
   function animateDots() {
     ctx.clearRect(0, 0, width, height);
-    const now = Date.now();
 
-    for (const dot of dots) {
-      const ambientX = Math.sin(now * dot.speed + dot.offsetPhase) * 2.2;
-      const ambientY = Math.cos(now * dot.speed + dot.offsetPhase) * 2.2;
+    for (let i = 0; i < dots.length; i++) {
+      const dot = dots[i];
 
-      const dx = pointer.x - (dot.baseX + ambientX);
-      const dy = pointer.y - (dot.baseY + ambientY);
-      const dist = Math.hypot(dx, dy);
+      // 1. Cursor sweeps grains aside + drags them slightly in swipe direction
+      if (pointer.active) {
+        const dx = dot.x - pointer.x;
+        const dy = dot.y - pointer.y;
+        const dist = Math.hypot(dx, dy);
 
-      let targetX = dot.baseX + ambientX;
-      let targetY = dot.baseY + ambientY;
-      let targetRadius = dot.baseRadius;
-      let proximity = 0;
+        if (dist < BRUSH_RADIUS && dist > 0.001) {
+          const falloff = 1 - dist / BRUSH_RADIUS;
+          const nx = dx / dist;
+          const ny = dy / dist;
 
-      if (pointer.active && dist < INFLUENCE_RADIUS && dist > 0.001) {
-        proximity = 1 - dist / INFLUENCE_RADIUS;
-        // Smooth push curve that bunches dots together along the outer ring
-        const pushForce = Math.sin(proximity * Math.PI * 0.65) * 34;
-        const angle = Math.atan2(dy, dx);
-
-        // Subtracting Math.cos/sin pushes dots AWAY from the cursor so they pile up around it
-        targetX = dot.baseX + ambientX - Math.cos(angle) * pushForce;
-        targetY = dot.baseY + ambientY - Math.sin(angle) * pushForce;
-        targetRadius = dot.baseRadius + 2.8 * proximity;
+          // Push out of the cursor's path + carry slightly with cursor movement
+          dot.vx += (nx * 2.4 + pointer.vx * 0.14) * falloff;
+          dot.vy += (ny * 2.4 + pointer.vy * 0.14) * falloff;
+        }
       }
 
-      dot.x += (targetX - dot.x) * 0.12;
-      dot.y += (targetY - dot.y) * 0.12;
-      dot.radius += (targetRadius - dot.radius) * 0.14;
+      // 2. Soft grain-to-grain collision so pushed dots pile up instead of stacking on one pixel
+      for (let j = i + 1; j < dots.length; j++) {
+        const other = dots[j];
+        const dx = other.x - dot.x;
+        const dy = other.y - dot.y;
+        const minDist = dot.radius + other.radius + 2.5;
+        const distSq = dx * dx + dy * dy;
+
+        if (distSq < minDist * minDist && distSq > 0.0001) {
+          const dist = Math.sqrt(distSq);
+          const overlap = (minDist - dist) * 0.18;
+          const nx = dx / dist;
+          const ny = dy / dist;
+
+          dot.x -= nx * overlap;
+          dot.y -= ny * overlap;
+          other.x += nx * overlap;
+          other.y += ny * overlap;
+        }
+      }
+
+      // 3. Heavy friction so grains settle and stay where pushed
+      dot.x += dot.vx;
+      dot.y += dot.vy;
+      dot.vx *= 0.78;
+      dot.vy *= 0.78;
+
+      // Keep grains inside the right-side zone
+      const minX = 12;
+      const maxX = width - 12;
+      const minY = 12;
+      const maxY = height - 12;
+      if (dot.x < minX) { dot.x = minX; dot.vx *= -0.3; }
+      if (dot.x > maxX) { dot.x = maxX; dot.vx *= -0.3; }
+      if (dot.y < minY) { dot.y = minY; dot.vy *= -0.3; }
+      if (dot.y > maxY) { dot.y = maxY; dot.vy *= -0.3; }
+
+      // Fade opacity near the left edge so there is no hard vertical cutoff
+      const edgeFade = Math.min(1, Math.max(0, (dot.x - 12) / (width * 0.22)));
+      const speed = Math.hypot(dot.vx, dot.vy);
+      const baseAlpha = dot.isTerracotta ? 0.32 : 0.38;
+      const alpha = Math.min(0.95, baseAlpha + speed * 0.12) * edgeFade;
 
       ctx.beginPath();
       ctx.arc(dot.x, dot.y, dot.radius, 0, Math.PI * 2);
-
-      const baseAlpha = dot.isTerracotta ? 0.24 : 0.3;
-      const alpha = (baseAlpha + proximity * 0.65) * dot.edgeFade;
-
       ctx.fillStyle = dot.isTerracotta
         ? `rgba(194, 73, 29, ${alpha})`
         : `rgba(122, 152, 128, ${alpha})`;
-
       ctx.fill();
     }
+
+    // Decay pointer velocity when cursor pauses
+    pointer.vx *= 0.6;
+    pointer.vy *= 0.6;
 
     requestAnimationFrame(animateDots);
   }
 
   dotCanvas.addEventListener("mousemove", (e) => {
     const rect = dotCanvas.getBoundingClientRect();
-    pointer.x = e.clientX - rect.left;
-    pointer.y = e.clientY - rect.top;
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    if (pointer.active) {
+      pointer.vx = Math.max(-25, Math.min(25, x - pointer.prevX));
+      pointer.vy = Math.max(-25, Math.min(25, y - pointer.prevY));
+    }
+    pointer.prevX = x;
+    pointer.prevY = y;
+    pointer.x = x;
+    pointer.y = y;
     pointer.active = true;
   });
 
   dotCanvas.addEventListener("mouseleave", () => {
     pointer.active = false;
+    pointer.vx = 0;
+    pointer.vy = 0;
   });
 
   dotCanvas.addEventListener(
@@ -364,8 +398,17 @@ if (dotCanvas) {
     (e) => {
       if (!e.touches.length) return;
       const rect = dotCanvas.getBoundingClientRect();
-      pointer.x = e.touches[0].clientX - rect.left;
-      pointer.y = e.touches[0].clientY - rect.top;
+      const x = e.touches[0].clientX - rect.left;
+      const y = e.touches[0].clientY - rect.top;
+
+      if (pointer.active) {
+        pointer.vx = Math.max(-25, Math.min(25, x - pointer.prevX));
+        pointer.vy = Math.max(-25, Math.min(25, y - pointer.prevY));
+      }
+      pointer.prevX = x;
+      pointer.prevY = y;
+      pointer.x = x;
+      pointer.y = y;
       pointer.active = true;
     },
     { passive: true }
@@ -373,6 +416,8 @@ if (dotCanvas) {
 
   dotCanvas.addEventListener("touchend", () => {
     pointer.active = false;
+    pointer.vx = 0;
+    pointer.vy = 0;
   });
 
   window.addEventListener("resize", buildDotGrid);
