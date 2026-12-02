@@ -1103,8 +1103,17 @@ a {
 .modal-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0.75rem;
   margin-top: 1.25rem;
+}
+
+.modal-actions .btn {
+  flex: 0 0 auto;
+  min-width: 158px;
+  height: 44px;
+  padding: 0 1.35rem;
+  white-space: nowrap;
 }
 
 /* Responsive */
