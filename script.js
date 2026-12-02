@@ -246,7 +246,7 @@ const dotCanvas = document.getElementById("heroDotCanvas");
 
 if (dotCanvas) {
   const ctx = dotCanvas.getContext("2d");
-  const DOT_COUNT = 130;
+  const DOT_COUNT = 165;
   const INFLUENCE_RADIUS = 120;
   const MAX_PUSH = 28;
 
@@ -274,12 +274,12 @@ if (dotCanvas) {
     let seed = 42;
 
     for (let i = 0; i < DOT_COUNT; i++) {
-      const rx = Math.pow(seededRandom(seed++), 0.78);
-      const baseX = 16 + rx * (width - 28);
-      const baseY = 16 + seededRandom(seed++) * (height - 32);
+      const rx = Math.pow(seededRandom(seed++), 0.72);
+      const baseX = 12 + rx * (width + 8);
+      const baseY = 8 + seededRandom(seed++) * (height - 16);
       const isTerracotta = seededRandom(seed++) > 0.64;
       const radius = 2.0 + seededRandom(seed++) * 2.2;
-      const edgeFade = Math.min(1, Math.max(0, (baseX - 12) / (width * 0.22)));
+      const edgeFade = Math.min(1, Math.max(0, (baseX - 10) / (width * 0.2)));
 
       dots.push({
         baseX,
