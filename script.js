@@ -69,7 +69,7 @@ const PROJECTS = [
     image: "assets/project-rovercraft.png",
     imageAlt: "RoverCraft Tech Figma wireframes and prototype screens",
     overview:
-      "A five-page mobile app wireframe and Figma prototype for RoverCraft Tech, made for students, educators, and tech enthusiasts to explore product models, learn about STEM, and send inquiries. Its clean layout and intuitive screen flow make browsing models and reaching out simple and accessible.",
+      "A five-page mobile app wireframe and Figma prototype for RoverCraft Tech, made for students, educators, and tech enthusiasts to explore product models, learn about STEM, and send inquiries. Its clean layout and intuitive screen flow make browsing models simple and accessible.",
     role: "UI/UX Design",
     timeline: "May 2025",
     status: "Completed",
