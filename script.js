@@ -241,171 +241,135 @@ document.querySelectorAll(".copy-btn").forEach((btn) => {
   });
 });
 
-// Interactive Wipeable Frosted Glass (Hero Section)
-const frostWindow = document.getElementById("heroFrostWindow");
-const baseCanvas = document.getElementById("frostBaseCanvas");
-const topCanvas = document.getElementById("frostTopCanvas");
+// Interactive Gentle Repulsion Dot Field (Hero Section)
+const dotCanvas = document.getElementById("heroDotCanvas");
 
-if (frostWindow && baseCanvas && topCanvas) {
-  const baseCtx = baseCanvas.getContext("2d");
-  const topCtx = topCanvas.getContext("2d");
+if (dotCanvas) {
+  const ctx = dotCanvas.getContext("2d");
+  const DOT_COUNT = 130;
+  const INFLUENCE_RADIUS = 120;
+  const MAX_PUSH = 28;
 
   let width = 0;
   let height = 0;
-  let lastPoint = null;
+  let dots = [];
+  const pointer = { x: -9999, y: -9999, active: false };
 
-  // Draw the crisp warm shapes underneath the frosted glass
-  function drawUnderlyingArt() {
-    baseCtx.clearRect(0, 0, width, height);
-
-    // Warm cream base
-    baseCtx.fillStyle = "#F6F2E9";
-    baseCtx.fillRect(0, 0, width, height);
-
-    // Large sage circle (bottom-left)
-    baseCtx.beginPath();
-    baseCtx.arc(width * 0.34, height * 0.64, width * 0.27, 0, Math.PI * 2);
-    baseCtx.fillStyle = "#9EB3A2";
-    baseCtx.fill();
-
-    // Bold terracotta arch/circle (top-right)
-    baseCtx.beginPath();
-    baseCtx.arc(width * 0.68, height * 0.36, width * 0.23, 0, Math.PI * 2);
-    baseCtx.fillStyle = "#C2491D";
-    baseCtx.fill();
-
-    // Overlapping soft terracotta-blush pill (center)
-    baseCtx.save();
-    baseCtx.translate(width * 0.52, height * 0.52);
-    baseCtx.rotate(-0.42);
-    baseCtx.beginPath();
-    baseCtx.roundRect(-width * 0.26, -height * 0.09, width * 0.52, height * 0.18, 999);
-    baseCtx.fillStyle = "rgba(232, 165, 138, 0.85)";
-    baseCtx.fill();
-    baseCtx.restore();
-
-    // Small crisp dark-ink & sage accents
-    baseCtx.beginPath();
-    baseCtx.arc(width * 0.27, height * 0.28, width * 0.055, 0, Math.PI * 2);
-    baseCtx.fillStyle = "#25282A";
-    baseCtx.fill();
-
-    baseCtx.beginPath();
-    baseCtx.arc(width * 0.74, height * 0.72, width * 0.08, 0, Math.PI * 2);
-    baseCtx.fillStyle = "#DCE4DC";
-    baseCtx.fill();
+  function seededRandom(seed) {
+    const x = Math.sin(seed++) * 10000;
+    return x - Math.floor(x);
   }
 
-  // Paint the milky frosted glass layer on top
-  function fillFrostLayer(alpha = 1) {
-    topCtx.save();
-    topCtx.globalCompositeOperation = "source-over";
-    topCtx.globalAlpha = alpha;
-
-    // Frosted milky-cream gradient
-    const grad = topCtx.createLinearGradient(0, 0, width, height);
-    grad.addColorStop(0, "rgba(250, 248, 243, 0.94)");
-    grad.addColorStop(0.5, "rgba(243, 239, 230, 0.90)");
-    grad.addColorStop(1, "rgba(232, 236, 230, 0.94)");
-    topCtx.fillStyle = grad;
-    topCtx.fillRect(0, 0, width, height);
-
-    // Subtle frosted grain texture so it feels like real etched/fogged glass
-    topCtx.fillStyle = "rgba(255, 255, 255, 0.35)";
-    for (let i = 0; i < 180; i++) {
-      const gx = ((i * 73) % 100) * (width / 100);
-      const gy = ((i * 137) % 100) * (height / 100);
-      topCtx.fillRect(gx, gy, 1.5, 1.5);
-    }
-
-    topCtx.restore();
-  }
-
-  function resizeFrost() {
+  function buildDotGrid() {
     const dpr = window.devicePixelRatio || 1;
-    const rect = frostWindow.getBoundingClientRect();
+    const rect = dotCanvas.getBoundingClientRect();
     width = rect.width;
     height = rect.height;
 
-    [baseCanvas, topCanvas].forEach((c) => {
-      c.width = width * dpr;
-      c.height = height * dpr;
-    });
+    dotCanvas.width = width * dpr;
+    dotCanvas.height = height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    baseCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    topCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    dots = [];
+    let seed = 42;
 
-    drawUnderlyingArt();
-    fillFrostLayer(1);
+    for (let i = 0; i < DOT_COUNT; i++) {
+      const rx = Math.pow(seededRandom(seed++), 0.78);
+      const baseX = 16 + rx * (width - 28);
+      const baseY = 16 + seededRandom(seed++) * (height - 32);
+      const isTerracotta = seededRandom(seed++) > 0.64;
+      const radius = 2.0 + seededRandom(seed++) * 2.2;
+      const edgeFade = Math.min(1, Math.max(0, (baseX - 12) / (width * 0.22)));
+
+      dots.push({
+        baseX,
+        baseY,
+        x: baseX,
+        y: baseY,
+        radius,
+        isTerracotta,
+        edgeFade,
+        offsetPhase: seededRandom(seed++) * Math.PI * 2,
+        speed: 0.001 + seededRandom(seed++) * 0.0014
+      });
+    }
   }
 
-  // Wipe away frost along cursor path with a soft feathered edge
-  function wipeAt(x, y) {
-    const brushRadius = 38;
-    topCtx.save();
-    topCtx.globalCompositeOperation = "destination-out";
+  function animateDots() {
+    ctx.clearRect(0, 0, width, height);
+    const now = Date.now();
 
-    const drawSpot = (px, py) => {
-      const radial = topCtx.createRadialGradient(px, py, brushRadius * 0.25, px, py, brushRadius);
-      radial.addColorStop(0, "rgba(0, 0, 0, 0.95)");
-      radial.addColorStop(0.65, "rgba(0, 0, 0, 0.45)");
-      radial.addColorStop(1, "rgba(0, 0, 0, 0)");
-      topCtx.fillStyle = radial;
-      topCtx.beginPath();
-      topCtx.arc(px, py, brushRadius, 0, Math.PI * 2);
-      topCtx.fill();
-    };
+    for (const dot of dots) {
+      const ambientX = Math.sin(now * dot.speed + dot.offsetPhase) * 2;
+      const ambientY = Math.cos(now * dot.speed + dot.offsetPhase) * 2;
 
-    if (lastPoint) {
-      const dist = Math.hypot(x - lastPoint.x, y - lastPoint.y);
-      const steps = Math.max(1, Math.floor(dist / 6));
-      for (let s = 1; s <= steps; s++) {
-        const t = s / steps;
-        drawSpot(
-          lastPoint.x + (x - lastPoint.x) * t,
-          lastPoint.y + (y - lastPoint.y) * t
-        );
+      const restX = dot.baseX + ambientX;
+      const restY = dot.baseY + ambientY;
+
+      const dx = restX - pointer.x;
+      const dy = restY - pointer.y;
+      const dist = Math.hypot(dx, dy);
+
+      let targetX = restX;
+      let targetY = restY;
+      let proximity = 0;
+
+      if (pointer.active && dist < INFLUENCE_RADIUS && dist > 0.001) {
+        proximity = 1 - dist / INFLUENCE_RADIUS;
+        const ease = proximity * proximity * (3 - 2 * proximity);
+        const angle = Math.atan2(dy, dx);
+
+        targetX = restX + Math.cos(angle) * MAX_PUSH * ease;
+        targetY = restY + Math.sin(angle) * MAX_PUSH * ease;
       }
-    } else {
-      drawSpot(x, y);
+
+      dot.x += (targetX - dot.x) * 0.075;
+      dot.y += (targetY - dot.y) * 0.075;
+
+      const baseAlpha = dot.isTerracotta ? 0.34 : 0.4;
+      const alpha = Math.min(0.95, (baseAlpha + proximity * 0.45) * dot.edgeFade);
+
+      ctx.beginPath();
+      ctx.arc(dot.x, dot.y, dot.radius, 0, Math.PI * 2);
+      ctx.fillStyle = dot.isTerracotta
+        ? `rgba(194, 73, 29, ${alpha})`
+        : `rgba(122, 152, 128, ${alpha})`;
+      ctx.fill();
     }
 
-    topCtx.restore();
-    lastPoint = { x, y };
+    requestAnimationFrame(animateDots);
   }
 
-  // Slowly re-fog the glass back to its original frosted state
-  function refogLoop() {
-    fillFrostLayer(0.022);
-    requestAnimationFrame(refogLoop);
-  }
-
-  topCanvas.addEventListener("mousemove", (e) => {
-    const rect = topCanvas.getBoundingClientRect();
-    wipeAt(e.clientX - rect.left, e.clientY - rect.top);
+  dotCanvas.addEventListener("mousemove", (e) => {
+    const rect = dotCanvas.getBoundingClientRect();
+    pointer.x = e.clientX - rect.left;
+    pointer.y = e.clientY - rect.top;
+    pointer.active = true;
   });
 
-  topCanvas.addEventListener("mouseleave", () => {
-    lastPoint = null;
+  dotCanvas.addEventListener("mouseleave", () => {
+    pointer.active = false;
   });
 
-  topCanvas.addEventListener(
+  dotCanvas.addEventListener(
     "touchmove",
     (e) => {
       if (!e.touches.length) return;
-      const rect = topCanvas.getBoundingClientRect();
-      wipeAt(e.touches[0].clientX - rect.left, e.touches[0].clientY - rect.top);
+      const rect = dotCanvas.getBoundingClientRect();
+      pointer.x = e.touches[0].clientX - rect.left;
+      pointer.y = e.touches[0].clientY - rect.top;
+      pointer.active = true;
     },
     { passive: true }
   );
 
-  topCanvas.addEventListener("touchend", () => {
-    lastPoint = null;
+  dotCanvas.addEventListener("touchend", () => {
+    pointer.active = false;
   });
 
-  window.addEventListener("resize", resizeFrost);
-  resizeFrost();
-  refogLoop();
+  window.addEventListener("resize", buildDotGrid);
+  buildDotGrid();
+  animateDots();
 }
 
 // Smooth scroll to the very top (0px) for HOME, brand mark, and Back to top
