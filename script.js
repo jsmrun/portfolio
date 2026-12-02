@@ -316,14 +316,16 @@ if (dotCanvas) {
       let targetRadius = dot.baseRadius;
       let proximity = 0;
 
-      if (pointer.active && dist < INFLUENCE_RADIUS) {
+      if (pointer.active && dist < INFLUENCE_RADIUS && dist > 0.001) {
         proximity = 1 - dist / INFLUENCE_RADIUS;
-        const ease = proximity * proximity;
+        // Smooth push curve that bunches dots together along the outer ring
+        const pushForce = Math.sin(proximity * Math.PI * 0.65) * 34;
         const angle = Math.atan2(dy, dx);
 
-        targetX = dot.baseX + ambientX + Math.cos(angle) * MAX_PULL * ease;
-        targetY = dot.baseY + ambientY + Math.sin(angle) * MAX_PULL * ease;
-        targetRadius = dot.baseRadius + 4.5 * ease;
+        // Subtracting Math.cos/sin pushes dots AWAY from the cursor so they pile up around it
+        targetX = dot.baseX + ambientX - Math.cos(angle) * pushForce;
+        targetY = dot.baseY + ambientY - Math.sin(angle) * pushForce;
+        targetRadius = dot.baseRadius + 2.8 * proximity;
       }
 
       dot.x += (targetX - dot.x) * 0.12;
