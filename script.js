@@ -3,7 +3,7 @@ const PROJECTS = [
     counter: "PROJECT 01 / 04",
     title: "CompostSync",
     subtitle: "SMART DUAL-BIN AEROBIC–ANAEROBIC COMPOSTING SYSTEM",
-    image: "assets/project-compost-thesis.jpg",
+    image: "assets/project-compost-model.jpg",
     imageAlt: "Smart Dual-Bin Aerobic-Anaerobic Composting System thesis manuscript",
     overview:
       "A capstone project featuring a dual-bin system that composts organic waste aerobically in one bin and anaerobically in the other, producing fertilizer and biogas. Through a microcontroller and a sensor network, it monitors temperature, moisture, pH, and gas levels in real time.",
